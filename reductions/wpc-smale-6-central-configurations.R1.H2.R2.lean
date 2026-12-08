@@ -110,24 +110,33 @@ lemma multiplier_neg (n : ℕ) (m : Fin n → ℝ) (q : Fin n → ℂ) (l : ℝ)
     simp only [ite_true, add_zero]
     refine Finset.sum_congr rfl fun j hj => ?_
     exact (ite_eq_right_iff.mpr fun h => absurd h (Finset.mem_erase.mp hj).1).symm
+  let dot (u v : ℂ) : ℝ := u.re * v.re + u.im * v.im
+  have hdot_smul (r : ℝ) (u v : ℂ) : dot (r • u) v = r * dot u v := by
+    dsimp [dot]; simp; ring
+  have hdot_self (u : ℂ) : dot u u = ‖u‖ ^ 2 := by
+    rw [Complex.sq_norm, Complex.normSq_apply]
+  have hdot_sum (s : Finset (Fin n)) (f : Fin n → ℂ) (v : ℂ) :
+      dot (∑ j ∈ s, f j) v = ∑ j ∈ s, dot (f j) v := by
+    dsimp [dot]
+    rw [Complex.re_sum, Complex.im_sum, Finset.sum_mul, Finset.sum_mul, ← Finset.sum_add_distrib]
   have h1 : l * I =
       ∑ i : Fin n, ∑ j ∈ univ.erase i,
-        (m i * m j / ‖q j - q i‖ ^ 3) * inner ℝ (q j - q i) (q i - c) := by
-    have hR : l * I = ∑ i : Fin n, m i * inner ℝ (l • (q i - c)) (q i - c) := by
-      dsimp [I]
+        (m i * m j / ‖q j - q i‖ ^ 3) * dot (q j - q i) (q i - c) := by
+    have hR : l * I = ∑ i : Fin n, m i * dot (l • (q i - c)) (q i - c) := by
+      change l * (∑ i : Fin n, m i * ‖q i - c‖ ^ 2) = _
       rw [Finset.mul_sum]
       refine Finset.sum_congr rfl fun i _ => ?_
-      rw [real_inner_smul_left, real_inner_self_eq_norm_sq]; ring
+      rw [hdot_smul, hdot_self]; ring
     rw [hR]
     refine Finset.sum_congr rfl fun i _ => ?_
-    rw [← hl i, sum_inner, Finset.mul_sum]
+    rw [← hl i, hdot_sum, Finset.mul_sum]
     refine Finset.sum_congr rfl fun j _ => ?_
-    rw [real_inner_smul_left]; ring
+    rw [hdot_smul]; ring
   have hswap :
       ∑ i : Fin n, ∑ j ∈ univ.erase i,
-        (m i * m j / ‖q j - q i‖ ^ 3) * inner ℝ (q j - q i) (q i - c) =
+        (m i * m j / ‖q j - q i‖ ^ 3) * dot (q j - q i) (q i - c) =
       ∑ i : Fin n, ∑ j ∈ univ.erase i,
-        (m i * m j / ‖q j - q i‖ ^ 3) * inner ℝ (q i - q j) (q j - c) := by
+        (m i * m j / ‖q j - q i‖ ^ 3) * dot (q i - q j) (q j - c) := by
     rw [hdiag, hdiag, Finset.sum_comm]
     refine Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun j _ => ?_
     by_cases hji : j = i
@@ -139,14 +148,14 @@ lemma multiplier_neg (n : ℕ) (m : Fin n → ℝ) (q : Fin n → ℂ) (l : ℝ)
   have h2 : 2 * (l * I) = - (2 * U) := by
     have hsum2 : 2 * (l * I) =
         ∑ i : Fin n, ∑ j ∈ univ.erase i,
-          ((m i * m j / ‖q j - q i‖ ^ 3) * inner ℝ (q j - q i) (q i - c) +
-           (m i * m j / ‖q j - q i‖ ^ 3) * inner ℝ (q i - q j) (q j - c)) := by
+          ((m i * m j / ‖q j - q i‖ ^ 3) * dot (q j - q i) (q i - c) +
+           (m i * m j / ‖q j - q i‖ ^ 3) * dot (q i - q j) (q j - c)) := by
       calc 2 * (l * I)
           = l * I + l * I := by ring
         _ = (∑ i, ∑ j ∈ univ.erase i,
-              (m i * m j / ‖q j - q i‖ ^ 3) * inner ℝ (q j - q i) (q i - c)) +
+              (m i * m j / ‖q j - q i‖ ^ 3) * dot (q j - q i) (q i - c)) +
             (∑ i, ∑ j ∈ univ.erase i,
-              (m i * m j / ‖q j - q i‖ ^ 3) * inner ℝ (q i - q j) (q j - c)) := by
+              (m i * m j / ‖q j - q i‖ ^ 3) * dot (q i - q j) (q j - c)) := by
               rw [h1, hswap]
         _ = _ := by simp only [← Finset.sum_add_distrib]
     rw [hsum2]
@@ -156,16 +165,15 @@ lemma multiplier_neg (n : ℕ) (m : Fin n → ℝ) (q : Fin n → ℂ) (l : ℝ)
     refine Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun j hj => ?_
     have hne : ‖q j - q i‖ ≠ 0 :=
       norm_ne_zero_iff.mpr (sub_ne_zero.mpr (hinj.ne (Finset.mem_erase.mp hj).1))
-    have hinner : inner ℝ (q j - q i) (q i - c) + inner ℝ (q i - q j) (q j - c) =
+    have hinner : dot (q j - q i) (q i - c) + dot (q i - q j) (q j - c) =
         - ‖q j - q i‖ ^ 2 := by
-      have h1' : q i - q j = -(q j - q i) := by abel
-      rw [h1', inner_neg_left, ← sub_eq_add_neg, ← inner_sub_right]
-      have h2' : (q i - c) - (q j - c) = -(q j - q i) := by abel
-      rw [h2', inner_neg_right, real_inner_self_eq_norm_sq]
-    calc (m i * m j / ‖q j - q i‖ ^ 3) * inner ℝ (q j - q i) (q i - c) +
-         (m i * m j / ‖q j - q i‖ ^ 3) * inner ℝ (q i - q j) (q j - c)
+      rw [Complex.sq_norm, Complex.normSq_apply]
+      dsimp [dot]
+      ring
+    calc (m i * m j / ‖q j - q i‖ ^ 3) * dot (q j - q i) (q i - c) +
+         (m i * m j / ‖q j - q i‖ ^ 3) * dot (q i - q j) (q j - c)
         = (m i * m j / ‖q j - q i‖ ^ 3) *
-            (inner ℝ (q j - q i) (q i - c) + inner ℝ (q i - q j) (q j - c)) := by ring
+            (dot (q j - q i) (q i - c) + dot (q i - q j) (q j - c)) := by ring
       _ = (m i * m j / ‖q j - q i‖ ^ 3) * (- ‖q j - q i‖ ^ 2) := by rw [hinner]
       _ = -(m i * m j / ‖q j - q i‖) := by field_simp [hne]
   have heq : l * I = - U := by linarith
@@ -192,8 +200,9 @@ lemma multiplier_neg (n : ℕ) (m : Fin n → ℝ) (q : Fin n → ℂ) (l : ℝ)
     dsimp [I]
     have hne : q i0 ≠ c ∨ q i1 ≠ c := by
       by_contra h
-      push Not at h
-      exact h01 (hinj (h.1.trans h.2.symm))
+      have h0 : q i0 = c := not_ne_iff.mp (fun h0 => h (Or.inl h0))
+      have h1 : q i1 = c := not_ne_iff.mp (fun h1 => h (Or.inr h1))
+      exact h01 (hinj (h0.trans h1.symm))
     apply Finset.sum_pos'
     · intro i _; exact mul_nonneg (le_of_lt (hm i)) (sq_nonneg _)
     · rcases hne with h0 | h1'
@@ -276,8 +285,7 @@ lemma lagrange_noncollinear_three (m : Fin 3 → ℝ) (hm : ∀ i, 0 < m i) :
     have := congrArg Complex.re h0_eq
     simp only [Finset.sum_pair (by decide : (1 : Fin 3) ≠ 2), hp0, hp1, sub_zero, norm_one,
       one_pow, div_one, Complex.add_re, Complex.real_smul, Complex.mul_re, Complex.ofReal_re,
-      Complex.ofReal_im, Complex.one_re, Complex.one_im, mul_one, mul_zero,
-      Complex.sub_re, Complex.zero_re, hc_re] at this
+      Complex.ofReal_im, mul_one, Complex.sub_re, Complex.zero_re, hc_re] at this
     simpa [zero_sub] using this
   have hm2_ne : m 2 ≠ 0 := ne_of_gt (hm 2)
   have hm1_ne : m 1 ≠ 0 := ne_of_gt (hm 1)
@@ -385,8 +393,7 @@ lemma moulton_collinear_finite (n : ℕ) (m : Fin n → ℝ) (hm : ∀ i, 0 < m 
     by_contra hne
     have hex_ne : ∃ k : Fin n, y k - x k ≠ 0 := by
       by_contra hall
-      push Not at hall
-      exact hne (funext fun k => (sub_eq_zero.mp (hall k)).symm)
+      exact hne (funext fun k => (sub_eq_zero.mp (not_ne_iff.mp fun hk => hall ⟨k, hk⟩)).symm)
     have hne_univ : (univ : Finset (Fin n)).Nonempty := ⟨⟨0, by omega⟩, mem_univ _⟩
     obtain ⟨iMax, _, hiMax⟩ := exists_max_image univ (fun k => y k - x k) hne_univ
     obtain ⟨iMin, _, hiMin⟩ := exists_min_image univ (fun k => y k - x k) hne_univ
@@ -396,8 +403,8 @@ lemma moulton_collinear_finite (n : ℕ) (m : Fin n → ℝ) (hm : ∀ i, 0 < m 
         refine Finset.sum_congr rfl fun k _ => by ring
       rw [this, hy_cm, hx_cm, sub_self]
     have hdMax_pos : 0 < y iMax - x iMax := by
-      by_contra hle
-      push Not at hle
+      by_contra hle_not
+      have hle : y iMax - x iMax ≤ 0 := not_lt.mp hle_not
       obtain ⟨k0, hk0⟩ := hex_ne
       have hk0_lt : y k0 - x k0 < 0 := lt_of_le_of_ne (le_trans (hiMax k0 (mem_univ k0)) hle) hk0
       have hsum_neg : ∑ k : Fin n, m k * (y k - x k) < 0 := by
@@ -411,8 +418,8 @@ lemma moulton_collinear_finite (n : ℕ) (m : Fin n → ℝ) (hm : ∀ i, 0 < m 
         linarith
       linarith
     have hdMin_neg : y iMin - x iMin < 0 := by
-      by_contra hge
-      push Not at hge
+      by_contra hge_not
+      have hge : 0 ≤ y iMin - x iMin := not_lt.mp hge_not
       obtain ⟨k0, hk0⟩ := hex_ne
       have hk0_gt : 0 < y k0 - x k0 := lt_of_le_of_ne (le_trans hge (hiMin k0 (mem_univ k0))) hk0.symm
       have hsum_pos : 0 < ∑ k : Fin n, m k * (y k - x k) := by
